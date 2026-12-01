@@ -216,3 +216,7 @@ Ideas, bug reports and pull requests are welcome. Start with [CONTRIBUTING.md](C
 ## License and credits
 
 Talk-n-Edit is [MIT licensed](LICENSE) and provided as is, without warranty; see the [disclaimer](DISCLAIMER.md). It builds on FFmpeg, Whisper, OpenCV, PySceneDetect, Remotion and the Model Context Protocol. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Note: **Remotion** (used for animated graphics) is free for individuals and companies of up to 3 people; larger companies need a [Remotion company license](https://www.remotion.dev/license).
+
+[![M8ven Score](https://m8ven.ai/badge/mcp/deepak199922-talk-n-edit-9wgn7n?v=98ee8153cb5cf360169a9201d68a8e4c)](https://m8ven.ai/mcp/deepak199922-talk-n-edit-9wgn7n?s=readme)
+
+
