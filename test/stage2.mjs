@@ -265,7 +265,7 @@ await group("hardware draft encoding switch", async () => {
   const fin = render.buildCommand(res, null, "x.mkv", "final", undefined, [], true);
   check("draft with hw uses videotoolbox", hw.includes("h264_videotoolbox") && !hw.includes("libx264"));
   check("draft without hw uses x264 as before", sw.includes("libx264") && sw.includes("28"));
-  check("finals always x264 crf 18", fin.includes("libx264") && fin.includes("18") && !fin.includes("h264_videotoolbox"));
+  check("finals always x264 slow, crf 16, aq-mode 3", fin.includes("libx264") && fin.includes("slow") && fin.includes("16") && fin.includes("aq-mode=3") && !fin.includes("h264_videotoolbox"));
 });
 
 await group("graphic frame placement (matches ffmpeg, covers to the end)", async () => {

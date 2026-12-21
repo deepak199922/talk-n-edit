@@ -177,7 +177,7 @@ export async function graphicKey(spec: GraphicSpec): Promise<string> {
   const fx = spec.component.startsWith("fx:") ? [spec.component.slice(3)] : [];
   const serveUrl = await ensureBundle(fx);
   const h = crypto.createHash("sha1");
-  h.update(JSON.stringify({ v: 1, bundle: path.basename(serveUrl), lib: libraryStamp(), input: inputProps(spec) }));
+  h.update(JSON.stringify({ v: 2, bundle: path.basename(serveUrl), lib: libraryStamp(), input: inputProps(spec) }));
   return h.digest("hex").slice(0, 24);
 }
 
@@ -241,7 +241,7 @@ export async function stackKey(layers: StackLayer[], frames: number): Promise<st
   const fx = layers.filter((l) => l.spec.component.startsWith("fx:")).map((l) => l.spec.component.slice(3));
   const serveUrl = await ensureBundle(fx);
   const h = crypto.createHash("sha1");
-  h.update(JSON.stringify({ v: 1, stack: true, bundle: path.basename(serveUrl), lib: libraryStamp(), input: stackProps(layers, frames) }));
+  h.update(JSON.stringify({ v: 2, stack: true, bundle: path.basename(serveUrl), lib: libraryStamp(), input: stackProps(layers, frames) }));
   return h.digest("hex").slice(0, 24);
 }
 
@@ -275,7 +275,58 @@ async function renderPngs(id: string, props: Record<string, any>, fx: string[], 
   if (!files.length) throw new StudioError("ENGINE_FAILED", `Rendering ${label} produced no frames`);
   const m = /^(.*?)(\d+)\.png$/.exec(files[0]);
   if (!m) throw new StudioError("ENGINE_FAILED", `Unexpected frame name ${files[0]}`);
-  return { pattern: `${m[1]}%0${m[2].length}d.png`, frames: files.length };
+  const pattern = `${m[1]}%0${m[2].length}d.png`;
+  await normalizePngAlpha(outDir, files, pattern, signal);
+  return { pattern, frames: files.length };
+}
+
+/**
+ * Chrome saves a fully opaque frame (a full-screen card) as an RGB PNG and every other frame as RGBA.
+ * A pixel-format change inside one image sequence makes ffmpeg rebuild the filter graph mid-stream,
+ * which shifts the graphics in time against the video (they show up early or not at all) and can
+ * stall the render. Rewrite every non-RGBA frame as RGBA so the whole sequence has one format.
+ * Returns how many frames were rewritten.
+ */
+export async function normalizePngAlpha(dir: string, files: string[], pattern: string, signal?: AbortSignal): Promise<number> {
+  const head = Buffer.alloc(26);
+  const nums: number[] = [];
+  for (const f of files) {
+    const fd = fs.openSync(path.join(dir, f), "r");
+    try {
+      fs.readSync(fd, head, 0, 26, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    // PNG IHDR colour type sits at byte 25: 6 = RGBA; anything else (RGB, grey, palette) gets rewritten.
+    if (head[25] !== 6) {
+      const n = /(\d+)\.png$/.exec(f);
+      if (n) nums.push(Number(n[1]));
+    }
+  }
+  if (!nums.length) return 0;
+  nums.sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const n of nums) {
+    const last = runs[runs.length - 1];
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  const tmp = path.join(dir, ".rgba-tmp");
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
+  try {
+    for (const [a, b] of runs) {
+      const r = await ffmpeg(
+        ["-v", "error", "-framerate", "30", "-start_number", String(a), "-i", path.join(dir, pattern), "-frames:v", String(b - a + 1), "-pix_fmt", "rgba", "-start_number", String(a), path.join(tmp, pattern)],
+        { signal, label: "ffmpeg (graphics alpha)" },
+      );
+      if (r.code !== 0) throw new StudioError("ENGINE_FAILED", "Could not convert graphics frames to RGBA", r.stderr?.slice(-800));
+    }
+    for (const f of fs.readdirSync(tmp)) fs.renameSync(path.join(tmp, f), path.join(dir, f));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  return nums.length;
 }
 
 // ------------------------------------------------------------------ custom effects

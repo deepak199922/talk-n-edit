@@ -297,10 +297,18 @@ export function buildCommand(
   }
 
   // Animated graphics (transparent PNG sequences from Remotion)
+  // Put the picture and every graphic on the same exact 1/fps clock. With the picture on a
+  // microsecond clock (settb=AVTB), 1/30 s rounds down (33333 us), overlay then reuses the previous
+  // graphic frame every third frame and animations play at an effective 20 fps.
+  if (graphics.length) {
+    const out = next();
+    graph.push(`${cur}settb=1/${res.fps},setpts=round(PTS)${out}`);
+    cur = out;
+  }
   for (const g of [...graphics].sort((p, q) => p.layer - q.layer)) {
     inputs.push("-framerate", String(res.fps), "-start_number", "0", "-i", path.join(g.dir, g.pattern));
     const gv = `[gv${idx}]`;
-    graph.push(`[${idx}:v]format=rgba,setpts=PTS-STARTPTS+${g.start}/TB${gv}`);
+    graph.push(`[${idx}:v]format=rgba,settb=1/${res.fps},setpts=PTS-STARTPTS+${Math.round(g.start * res.fps)}${gv}`);
     const out = next();
     graph.push(`${cur}${gv}overlay=0:0:eof_action=pass:format=auto${out}`);
     cur = out;
@@ -347,7 +355,7 @@ export function buildCommand(
     graph.push(`[vmain][mduck]amix=inputs=2:normalize=0:duration=first[amix]`);
     aout = "[amix]";
   }
-  const x264 = quality === "final" ? ["-preset", "medium", "-crf", "18"] : ["-preset", "veryfast", "-crf", "28"];
+  const x264 = quality === "final" ? ["-preset", "slow", "-crf", "16", "-x264-params", "aq-mode=3"] : ["-preset", "veryfast", "-crf", "28"];
   // Drafts only: the Mac's hardware encoder at a generous bitrate. Finals always use x264.
   const venc = quality === "draft" && hwDraft ? ["-c:v", "h264_videotoolbox", "-b:v", `${Math.max(3, Math.round((res.width * res.height) / 90000))}M`] : ["-c:v", "libx264", ...x264];
   return [

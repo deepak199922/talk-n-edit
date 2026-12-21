@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: animated graphics played at an effective 20 fps (every third frame repeated) because the picture ran on a microsecond clock while graphics ran on 1/fps; both now share an exact 1/fps clock.
+- Fixed: graphics frames that Chrome saved as RGB (fully opaque cards: chapter titles, full-screen scenes) are now rewritten as RGBA right after drawing. A mix of RGB and RGBA frames in one image sequence made ffmpeg rebuild the overlay mid-render, so on longer timelines graphics drifted (showed up ~1 min early or not at all) and renders could hang at "rendering video". Graphics cache keys bumped (v2) so affected stacks are redrawn once.
+- Final renders use x264 slow, CRF 16 and aq-mode 3 to stop banding and blocking on gradient graphics.
+- Added the Inter font family (Regular, Medium, SemiBold, Bold, ExtraBold; SIL OFL 1.1).
+
 ## 0.5.4: faster editing, video effects, sound packs (switchable)
 
 Every speed change has a switch under `features` in config.json; off = the 0.5.3 behaviour. Final-render quality is unchanged.
