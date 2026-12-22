@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@remotion/bundler": "4.0.545",
+    "@remotion/bundler": "4.0.551",
     "@remotion/renderer": "4.0.545",
     "react": "19.2.0",
     "react-dom": "19.2.0",
